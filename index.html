@@ -1,0 +1,2378 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>PIXEL PENALTY</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0;
+    padding: 12px;
+    background: #121329;
+    color: #ffffff;
+    font-family: monospace;
+    text-align: center;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+  .game-wrap {
+    max-width: 720px;
+    margin: 0 auto;
+  }
+  header h1 {
+    margin: 6px 0 2px;
+    color: #ffe477;
+    text-shadow: 3px 3px #a34c79;
+    font-size: clamp(22px, 4.5vw, 32px);
+    letter-spacing: 1px;
+  }
+  .subtitle {
+    margin: 0 0 10px;
+    color: #d3c9f4;
+    font-size: 13px;
+  }
+
+  /* Scoreboard */
+  .scoreboard {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    background: #29284b;
+    border: 3px solid #7771b5;
+    border-radius: 10px;
+    padding: 10px 14px;
+    margin-bottom: 10px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+  }
+  .team-box {
+    flex: 1;
+    min-width: 0;
+    text-align: left;
+  }
+  .team-box.right {
+    text-align: right;
+  }
+  .scoreboard-team-head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+  .team-box.right .scoreboard-team-head {
+    justify-content: flex-end;
+  }
+  .score-logo-slot {
+    width: 24px;
+    height: 24px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .score-logo-slot img,
+  .score-logo-slot svg {
+    width: 24px;
+    height: 24px;
+    object-fit: contain;
+    display: block;
+  }
+  .team-name {
+    color: #ffe477;
+    font-weight: bold;
+    font-size: 13px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .team-score {
+    font-size: 26px;
+    font-weight: bold;
+    line-height: 1.2;
+  }
+  .dots {
+    display: flex;
+    gap: 4px;
+    margin-top: 4px;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+  }
+  .team-box.right .dots {
+    justify-content: flex-end;
+  }
+  .dot {
+    width: 11px;
+    height: 11px;
+    border-radius: 2px;
+    background: #171633;
+    border: 1px solid #7771b5;
+  }
+  .dot.goal { background: #64ff9e; border-color: #ffffff; }
+  .dot.miss { background: #ff5d7c; border-color: #ffffff; }
+  .round-box {
+    text-align: center;
+    padding: 0 12px;
+    border-left: 2px solid #4d4882;
+    border-right: 2px solid #4d4882;
+  }
+  .round-label { font-size: 11px; color: #d3c9f4; }
+  .round-val { font-size: 16px; font-weight: bold; color: #ffe477; }
+  .turn-badge {
+    display: inline-block;
+    margin-top: 3px;
+    padding: 2px 8px;
+    font-size: 11px;
+    font-weight: bold;
+    border-radius: 4px;
+    background: #a54e91;
+    color: #fff;
+  }
+  .turn-badge.def { background: #2c7be5; }
+
+  /* Canvas Stage */
+  .stage {
+    position: relative;
+    width: 100%;
+    border: 4px solid #ffe477;
+    border-radius: 10px;
+    overflow: hidden;
+    background: #0d0e20;
+    box-shadow: 0 0 24px rgba(163, 76, 121, 0.38);
+  }
+  canvas {
+    width: 100%;
+    height: auto;
+    display: block;
+    image-rendering: pixelated;
+    touch-action: none;
+    cursor: crosshair;
+  }
+
+  /* Status & Toolbar */
+  .status-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    background: #29284b;
+    border: 3px solid #7771b5;
+    border-radius: 8px;
+    padding: 8px 12px;
+    margin-top: 10px;
+    font-size: 13px;
+  }
+  #statusText { color: #ffe477; text-align: left; flex: 1; }
+  .tool-btn {
+    font-family: monospace;
+    background: #3a3769;
+    color: #fff;
+    border: 2px solid #ffe477;
+    border-radius: 6px;
+    padding: 6px 10px;
+    font-size: 12px;
+    font-weight: bold;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .tool-btn:hover { background: #a54e91; }
+
+  /* Curve Control Bar */
+  .curve-bar {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    background: #29284b;
+    border: 3px solid #7771b5;
+    border-radius: 8px;
+    padding: 7px 10px;
+    margin-top: 8px;
+    flex-wrap: wrap;
+  }
+  .curve-btn {
+    font-family: monospace;
+    background: #171633;
+    color: #d3c9f4;
+    border: 2px solid #7771b5;
+    border-radius: 6px;
+    padding: 6px 12px;
+    font-size: 12px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: background 0.12s, color 0.12s, border-color 0.12s;
+  }
+  .curve-btn:hover { border-color: #ffe477; color: #ffffff; }
+  .curve-btn.active {
+    background: #a54e91;
+    color: #ffe477;
+    border-color: #ffe477;
+    box-shadow: 0 0 10px rgba(255, 228, 119, 0.35);
+  }
+
+  /* Mode & Team Selector (Screen 2) */
+  .mode-selector {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+    margin: 4px 0 12px;
+  }
+  .mode-btn {
+    flex: 1;
+    font-family: monospace;
+    background: #171633;
+    color: #d3c9f4;
+    border: 3px solid #7771b5;
+    border-radius: 8px;
+    padding: 9px 10px;
+    font-size: 13px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: all 0.12s;
+  }
+  .mode-btn:hover { border-color: #ffe477; color: #ffffff; }
+  .mode-btn.active {
+    background: #a54e91;
+    color: #ffe477;
+    border-color: #ffe477;
+    box-shadow: 0 0 14px rgba(255, 228, 119, 0.55);
+  }
+  .team-selector-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin: 4px 0 12px;
+    text-align: left;
+  }
+  @media (max-width: 480px) {
+    .team-selector-grid { grid-template-columns: 1fr; }
+  }
+  .team-select-box {
+    background: #1d1c3a;
+    border: 2px solid #7771b5;
+    border-radius: 8px;
+    padding: 8px 10px;
+  }
+  .team-select-box label {
+    display: block;
+    font-size: 11px;
+    font-weight: bold;
+    color: #ffe477;
+    margin-bottom: 5px;
+  }
+  .team-select-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .team-logo-slot {
+    width: 40px;
+    height: 40px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #14132b;
+    border: 2px solid #7771b5;
+    border-radius: 8px;
+    overflow: hidden;
+    padding: 2px;
+  }
+  .team-logo-slot img,
+  .team-logo-slot svg {
+    width: 34px;
+    height: 34px;
+    object-fit: contain;
+    display: block;
+  }
+  .team-select {
+    flex: 1;
+    min-width: 0;
+    width: 100%;
+    font-family: monospace;
+    background: #171633;
+    color: #ffffff;
+    border: 2px solid #ffe477;
+    border-radius: 6px;
+    padding: 6px 8px;
+    font-size: 12px;
+    font-weight: bold;
+    outline: none;
+    cursor: pointer;
+  }
+  .team-select:focus { border-color: #6ce5ff; }
+  .team-swatch {
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+    border-radius: 2px;
+    border: 1px solid #ffffff;
+    vertical-align: middle;
+    margin-right: 4px;
+  }
+  .team-preview {
+    margin-top: 5px;
+    font-size: 11px;
+    color: #d3c9f4;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Mobile On-Screen Controls */
+  .mobile-controls {
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    background: #29284b;
+    border: 3px solid #7771b5;
+    border-radius: 10px;
+    padding: 12px 16px;
+    margin-top: 8px;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .dpad-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 46px);
+    grid-template-rows: repeat(3, 46px);
+    gap: 5px;
+    touch-action: none;
+  }
+  .dpad-btn {
+    font-family: monospace;
+    background: #171633;
+    color: #ffe477;
+    border: 2px solid #ffe477;
+    border-radius: 8px;
+    font-size: 18px;
+    font-weight: bold;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    touch-action: none;
+    box-shadow: 0 3px 0 #0d0e20;
+  }
+  .dpad-btn:active,
+  .dpad-btn.pressed {
+    background: #a54e91;
+    color: #fff;
+    transform: translateY(2px);
+    box-shadow: 0 1px 0 #0d0e20;
+  }
+  .dpad-up { grid-column: 2; grid-row: 1; }
+  .dpad-left { grid-column: 1; grid-row: 2; }
+  .dpad-right { grid-column: 3; grid-row: 2; }
+  .dpad-down { grid-column: 2; grid-row: 3; }
+
+  .shoot-btn {
+    font-family: monospace;
+    background: #a54e91;
+    color: #ffe477;
+    border: 3px solid #ffe477;
+    border-radius: 14px;
+    padding: 18px 20px;
+    min-width: 138px;
+    min-height: 112px;
+    font-size: 15px;
+    font-weight: bold;
+    line-height: 1.4;
+    cursor: pointer;
+    box-shadow: 0 5px 0 #5b2650, 0 0 14px rgba(255, 228, 119, 0.25);
+    touch-action: none;
+  }
+  .shoot-btn:active,
+  .shoot-btn.charging {
+    background: #ff5d7c;
+    color: #ffffff;
+    transform: translateY(3px);
+    box-shadow: 0 2px 0 #5b2650, 0 0 18px rgba(255, 93, 124, 0.6);
+  }
+
+  .hint-line {
+    margin: 8px 0 12px;
+    font-size: 12px;
+    color: #d3c9f4;
+    line-height: 1.65;
+  }
+  .key-cap {
+    display: inline-block;
+    background: #29284b;
+    border: 1px solid #ffe477;
+    border-radius: 4px;
+    padding: 0 5px;
+    margin: 0 1px;
+    color: #ffe477;
+    font-weight: bold;
+    font-size: 11px;
+  }
+
+  /* History Panel */
+  .panel {
+    background: #29284b;
+    border: 3px solid #7771b5;
+    border-radius: 10px;
+    padding: 12px 14px;
+    margin-top: 10px;
+    text-align: left;
+  }
+  .panel h3 {
+    margin: 0 0 8px;
+    color: #ffe477;
+    font-size: 14px;
+    text-align: center;
+  }
+  .history-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 5px 4px;
+    border-bottom: 1px solid #454275;
+    font-size: 12px;
+    color: #e6e0ff;
+  }
+  .history-row:last-child { border-bottom: none; }
+  .win-tag { color: #64ff9e; font-weight: bold; }
+  .lose-tag { color: #ff5d7c; font-weight: bold; }
+
+  /* Fullscreen Modal Screens */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(12, 13, 30, 0.94);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    z-index: 20;
+    overflow-y: auto;
+  }
+  .modal-card {
+    width: 100%;
+    max-width: 460px;
+    background: #29284b;
+    border: 4px solid #ffe477;
+    border-radius: 12px;
+    padding: 22px 20px;
+    box-shadow: 0 0 32px rgba(163, 76, 121, 0.55);
+  }
+  .modal-card h1 {
+    margin: 0;
+    color: #ffe477;
+    text-shadow: 3px 3px #a34c79;
+    font-size: 26px;
+  }
+  .modal-card h2 {
+    margin: 6px 0 12px;
+    color: #d3c9f4;
+    font-size: 13px;
+  }
+  input.name-input {
+    font-family: monospace;
+    background: #171633;
+    color: #fff;
+    border: 3px solid #ffe477;
+    border-radius: 8px;
+    padding: 10px 12px;
+    width: 100%;
+    max-width: 290px;
+    font-size: 16px;
+    font-weight: bold;
+    text-align: center;
+    margin: 6px 0 12px;
+    outline: none;
+  }
+  input.name-input:focus { border-color: #6ce5ff; }
+  .arcade-btn {
+    font-family: monospace;
+    background: #a54e91;
+    color: #fff;
+    border: 3px solid #ffe477;
+    border-radius: 8px;
+    padding: 11px 20px;
+    font-size: 15px;
+    font-weight: bold;
+    cursor: pointer;
+    box-shadow: 0 4px 0 #5b2650;
+  }
+  .arcade-btn:hover { background: #be5aa7; }
+  .arcade-btn:active { transform: translateY(2px); box-shadow: 0 2px 0 #5b2650; }
+  .guide-box {
+    background: #1d1c3a;
+    border: 2px solid #7771b5;
+    border-radius: 8px;
+    padding: 10px 12px;
+    margin: 12px 0;
+    text-align: left;
+    font-size: 12px;
+    line-height: 1.7;
+    color: #e4ddff;
+  }
+  .guide-box b { color: #ffe477; }
+  .modal-history {
+    background: #1d1c3a;
+    border: 2px solid #7771b5;
+    border-radius: 8px;
+    padding: 8px 10px;
+    margin: 14px 0 0;
+    max-height: 120px;
+    overflow-y: auto;
+    text-align: left;
+  }
+  .modal-history h4 {
+    margin: 0 0 4px;
+    color: #ffe477;
+    font-size: 12px;
+    text-align: center;
+  }
+  .result-score {
+    font-size: 34px;
+    font-weight: bold;
+    color: #ffe477;
+    margin: 10px 0;
+  }
+
+  /* 3-Screen spacious layout styles */
+  .screen1-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    margin-top: 20px;
+  }
+  .screen1-btn {
+    width: 100%;
+    font-family: monospace;
+    background: #171633;
+    color: #ffe477;
+    border: 3px solid #ffe477;
+    border-radius: 12px;
+    padding: 18px 16px;
+    font-size: 18px;
+    font-weight: bold;
+    cursor: pointer;
+    box-shadow: 0 5px 0 #0d0e20;
+    transition: transform 0.12s, background 0.12s, box-shadow 0.12s;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+  }
+  .screen1-btn span { font-size: 12px; font-weight: normal; color: #d3c9f4; }
+  .screen1-btn:hover { background: #a54e91; color: #ffffff; }
+  .screen1-btn:active { transform: translateY(3px); box-shadow: 0 2px 0 #0d0e20; }
+  .setup-actions { display: flex; gap: 10px; margin-top: 14px; }
+  .setup-actions .arcade-btn { flex: 1; }
+  .back-btn {
+    background: #3a3769 !important;
+    border-color: #7771b5 !important;
+    box-shadow: 0 4px 0 #1d1c3a !important;
+  }
+  .back-btn:hover { background: #4e4a87 !important; }
+</style>
+</head>
+<body>
+
+<!-- SCREEN 1: Mode Selection -->
+<div id="screen1Mode" class="modal-backdrop" style="display: flex;">
+  <div class="modal-card" style="padding: 32px 24px;">
+    <h1>⚽ PIXEL PENALTY</h1>
+    <h2 style="margin-bottom: 18px;">1인칭 아케이드 승부차기</h2>
+
+    <div class="screen1-actions">
+      <button type="button" id="btnModeTeam" class="screen1-btn">
+        🏆 팀 선정 플레이
+        <span>라리가 · 프리미어리그 · 분데스리가 12개 클럽 선택</span>
+      </button>
+      <button type="button" id="btnModeSolo" class="screen1-btn">
+        ⚡ 개인 플레이
+        <span>복잡한 설정 없이 기본/클래식 모드로 빠른 시작</span>
+      </button>
+    </div>
+
+    <div class="modal-history">
+      <h4>🏆 최근 기록</h4>
+      <div id="startHistoryList"></div>
+    </div>
+  </div>
+</div>
+
+<!-- SCREEN 2: Setup Screen -->
+<div id="screen2Setup" class="modal-backdrop" style="display: none;">
+  <div class="modal-card">
+    <h1 id="setupTitle">⚙️ 게임 설정</h1>
+    <h2 id="setupSubtitle">닉네임과 조작 모드를 선택하세요</h2>
+
+    <input id="playerNameInput" class="name-input" maxlength="12" placeholder="닉네임 입력 (기본: PLAYER)" autocomplete="off">
+
+    <div class="mode-selector" id="controlModeSelector">
+      <button type="button" class="mode-btn active" data-mode="pc">💻 PC 모드</button>
+      <button type="button" class="mode-btn" data-mode="mobile">📱 모바일 모드</button>
+    </div>
+
+    <!-- Shown ONLY when selectedMatchMode === 'team' -->
+    <div id="teamSelectWrap" style="display: none;">
+      <div class="team-selector-grid" id="teamSelectorGrid">
+        <div class="team-select-box">
+          <label for="playerTeamSelect">👕 내 팀</label>
+          <div class="team-select-row">
+            <div class="team-logo-slot" id="playerTeamLogo" aria-hidden="true"></div>
+            <select id="playerTeamSelect" class="team-select"></select>
+          </div>
+          <div class="team-preview" id="playerTeamPreview"></div>
+        </div>
+        <div class="team-select-box">
+          <label for="aiTeamSelect">🛡️ 상대 팀</label>
+          <div class="team-select-row">
+            <div class="team-logo-slot" id="aiTeamLogo" aria-hidden="true"></div>
+            <select id="aiTeamSelect" class="team-select"></select>
+          </div>
+          <div class="team-preview" id="aiTeamPreview"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="guide-box" id="guideBox">
+      <div><b>1. 규칙:</b> 플레이어 선공, 5라운드 교대 승부차기. 동점 시 <b>서든데스</b>!</div>
+      <div id="guideAttack"><b>2. 공격:</b> <span class="key-cap">W</span><span class="key-cap">A</span><span class="key-cap">S</span><span class="key-cap">D</span> 조준 + <span class="key-cap">Q</span>/<span class="key-cap">E</span> 감아차기 + <b>마우스/Space 유지 → 놓기</b>!</div>
+      <div><b>• 파워 게이지:</b> 0~22% 약함(16%) / <b>23~82% 스위트 스팟(46~79%)</b> / 83~100% 오버(16%)</div>
+      <div><b>3. 수비:</b> 상대가 차기 시작하면 날아오는 공을 <b>직접 클릭(터치)</b>해서 선방!</div>
+    </div>
+
+    <div class="setup-actions">
+      <button type="button" id="backToScreen1Btn" class="arcade-btn back-btn">← 뒤로</button>
+      <button type="button" id="startBtn" class="arcade-btn">▶ 게임 시작</button>
+    </div>
+  </div>
+</div>
+
+<!-- SCREEN 3: Main Game & Result Overlay -->
+<div id="screen3Game" class="game-wrap" style="display: none;">
+  <header>
+    <h1>⚽ PIXEL PENALTY</h1>
+    <p class="subtitle">1인칭 아케이드 승부차기</p>
+  </header>
+
+  <div class="scoreboard">
+    <div class="team-box">
+      <div class="scoreboard-team-head">
+        <span class="score-logo-slot" id="pScoreLogo" aria-hidden="true"></span>
+        <div class="team-name" id="pNameLabel">PLAYER</div>
+      </div>
+      <div class="team-score" id="pScoreLabel">0</div>
+      <div class="dots" id="pDots"></div>
+    </div>
+
+    <div class="round-box">
+      <div class="round-label" id="roundModeLabel">ROUND</div>
+      <div class="round-val" id="roundNumLabel">1 / 5</div>
+      <div class="turn-badge" id="turnBadge">공격</div>
+    </div>
+
+    <div class="team-box right">
+      <div class="scoreboard-team-head">
+        <div class="team-name" id="aiNameLabel">상대</div>
+        <span class="score-logo-slot" id="aiScoreLogo" aria-hidden="true"></span>
+      </div>
+      <div class="team-score" id="aiScoreLabel">0</div>
+      <div class="dots" id="aiDots"></div>
+    </div>
+  </div>
+
+  <div class="stage">
+    <canvas id="gameCanvas" width="600" height="500"></canvas>
+  </div>
+
+  <!-- Curve Control Bar (Attack Turn) -->
+  <div id="curveBar" class="curve-bar">
+    <button type="button" class="curve-btn" data-curve="-1">↶ 왼쪽 감아차기 (Q)</button>
+    <button type="button" class="curve-btn active" data-curve="0">↑ 직선 (X)</button>
+    <button type="button" class="curve-btn" data-curve="1">↷ 오른쪽 감아차기 (E)</button>
+  </div>
+
+  <!-- Mobile On-Screen Controls (Mobile Mode Only) -->
+  <div id="mobileControls" class="mobile-controls">
+    <div class="dpad-grid">
+      <button type="button" class="dpad-btn dpad-up" data-dir="w" aria-label="위로 조준">▲</button>
+      <button type="button" class="dpad-btn dpad-left" data-dir="a" aria-label="왼쪽 조준">◀</button>
+      <button type="button" class="dpad-btn dpad-right" data-dir="d" aria-label="오른쪽 조준">▶</button>
+      <button type="button" class="dpad-btn dpad-down" data-dir="s" aria-label="아래로 조준">▼</button>
+    </div>
+    <button type="button" id="mobileShootBtn" class="shoot-btn">⚽ 슛 차기<br>(길게 누르기)</button>
+  </div>
+
+  <div class="status-bar">
+    <span id="statusText">게임을 시작해 승부차기에 도전하세요!</span>
+    <button type="button" id="muteBtn" class="tool-btn">🔊 SFX ON</button>
+  </div>
+
+  <div class="hint-line">
+    공격: <span class="key-cap">W</span><span class="key-cap">A</span><span class="key-cap">S</span><span class="key-cap">D</span> 조준 + <span class="key-cap">Q</span>/<span class="key-cap">E</span> 감아차기 + <b>마우스/Space 유지 → 놓기</b>
+    &nbsp;|&nbsp;
+    수비: 날아오는 공을 <b>직접 클릭(터치)</b>해서 막기
+    &nbsp;|&nbsp;
+    종료 후 <span class="key-cap">R</span>: 처음으로
+  </div>
+
+  <div class="panel">
+    <h3>🏆 최근 승부차기 기록</h3>
+    <div id="historyList"></div>
+  </div>
+</div>
+
+<!-- Result Overlay -->
+<div id="resultScreen" class="modal-backdrop" style="display: none;">
+  <div class="modal-card">
+    <h1 id="resultTitle">WIN!</h1>
+    <h2 id="resultSub">축하합니다! 승리했습니다!</h2>
+    <div class="result-score" id="resultScore">0 : 0</div>
+    <div class="modal-history" style="margin-bottom: 14px;">
+      <h4>🏆 최근 기록</h4>
+      <div id="resultHistoryList"></div>
+    </div>
+    <div class="setup-actions">
+      <button type="button" id="homeFromResultBtn" class="arcade-btn back-btn">처음으로</button>
+      <button type="button" id="restartBtn" class="arcade-btn">↻ 다시 하기</button>
+    </div>
+  </div>
+</div>
+
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  "use strict";
+
+  const $ = id => document.getElementById(id);
+  const canvas = $("gameCanvas");
+  if (!canvas) return;
+  const ctx = canvas.getContext("2d");
+
+  const W = 600;
+  const H = 500;
+  const GOAL = { left: 120, right: 480, top: 118, bottom: 290 };
+  const GOAL_CX = (GOAL.left + GOAL.right) / 2;
+
+  // 12 Selectable Clubs + Default "none" with real Wikimedia logo URLs
+  const TEAMS = [
+    { id: "none", league: "기본", name: "팀 없음 (기본)", short: "기본", primary: "#ff5d7c", secondary: "#ffe477", playerPrimary: "#2c7be5", playerSecondary: "#ffffff", logoUrl: "" },
+    // 라리가 (4)
+    { id: "rma", league: "라리가", name: "레알 마드리드", short: "RMA", primary: "#f5f6fa", secondary: "#d4af37", playerPrimary: "#f5f6fa", playerSecondary: "#d4af37", logoUrl: "https://upload.wikimedia.org/wikipedia/en/5/56/Real_Madrid_CF.svg" },
+    { id: "fcb", league: "라리가", name: "FC 바르셀로나", short: "FCB", primary: "#004d98", secondary: "#a50044", playerPrimary: "#004d98", playerSecondary: "#a50044", logoUrl: "https://upload.wikimedia.org/wikipedia/en/4/47/FC_Barcelona_%28crest%29.svg" },
+    { id: "atm", league: "라리가", name: "아틀레티코 마드리드", short: "ATM", primary: "#cb3524", secondary: "#ffffff", playerPrimary: "#cb3524", playerSecondary: "#ffffff", logoUrl: "https://upload.wikimedia.org/wikipedia/en/f/f9/Atletico_Madrid_Logo_2024.svg" },
+    { id: "sev", league: "라리가", name: "세비야", short: "SEV", primary: "#ffffff", secondary: "#d4021d", playerPrimary: "#ffffff", playerSecondary: "#d4021d", logoUrl: "https://upload.wikimedia.org/wikipedia/en/3/3b/Sevilla_FC_logo.svg" },
+    // 프리미어리그 (4)
+    { id: "mun", league: "프리미어리그", name: "맨체스터 유나이티드", short: "MUN", primary: "#da291c", secondary: "#ffffff", playerPrimary: "#da291c", playerSecondary: "#ffffff", logoUrl: "https://upload.wikimedia.org/wikipedia/en/7/7a/Manchester_United_FC_crest.svg" },
+    { id: "mci", league: "프리미어리그", name: "맨체스터 시티", short: "MCI", primary: "#6cabdd", secondary: "#ffffff", playerPrimary: "#6cabdd", playerSecondary: "#ffffff", logoUrl: "https://upload.wikimedia.org/wikipedia/en/e/eb/Manchester_City_FC_badge.svg" },
+    { id: "liv", league: "프리미어리그", name: "리버풀", short: "LIV", primary: "#c8102e", secondary: "#f6eb61", playerPrimary: "#c8102e", playerSecondary: "#f6eb61", logoUrl: "https://upload.wikimedia.org/wikipedia/en/0/0c/Liverpool_FC.svg" },
+    { id: "ars", league: "프리미어리그", name: "아스널", short: "ARS", primary: "#ef0107", secondary: "#ffffff", playerPrimary: "#ef0107", playerSecondary: "#ffffff", logoUrl: "https://upload.wikimedia.org/wikipedia/en/5/53/Arsenal_FC.svg" },
+    // 분데스리가 (4)
+    { id: "fcbm", league: "분데스리가", name: "바이에른 뮌헨", short: "BAY", primary: "#dc052d", secondary: "#ffffff", playerPrimary: "#dc052d", playerSecondary: "#ffffff", logoUrl: "https://upload.wikimedia.org/wikipedia/commons/1/1b/FC_Bayern_M%C3%BCnchen_logo_%282017%29.svg" },
+    { id: "bvb", league: "분데스리가", name: "보루시아 도르트문트", short: "BVB", primary: "#fde100", secondary: "#111111", playerPrimary: "#fde100", playerSecondary: "#111111", logoUrl: "https://upload.wikimedia.org/wikipedia/commons/6/67/Borussia_Dortmund_logo.svg" },
+    { id: "b04", league: "분데스리가", name: "바이어 레버쿠젠", short: "B04", primary: "#e32221", secondary: "#111111", playerPrimary: "#e32221", playerSecondary: "#111111", logoUrl: "https://upload.wikimedia.org/wikipedia/en/5/59/Bayer_04_Leverkusen_logo.svg" },
+    { id: "rbl", league: "분데스리가", name: "RB 라이프치히", short: "RBL", primary: "#ffffff", secondary: "#dd0741", playerPrimary: "#ffffff", playerSecondary: "#dd0741", logoUrl: "https://upload.wikimedia.org/wikipedia/en/0/04/RB_Leipzig_2014_logo.svg" }
+  ];
+
+  // State
+  let screen = "start";
+  let selectedMatchMode = "solo";
+  let gameMode = "pc";
+  let playerName = "PLAYER";
+  let playerTeamId = "none";
+  let aiTeamId = "none";
+
+  function getTeamById(id) {
+    return TEAMS.find(t => t.id === id) || TEAMS[0];
+  }
+
+  // Generate crisp offline SVG emblem for fallback and default team
+  function createTeamLogoSVG(team, size = 34) {
+    const t = team || TEAMS[0];
+    if (t.id === "none") {
+      return `<svg width="${size}" height="${size}" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg">
+        <circle cx="20" cy="20" r="17" fill="#29284b" stroke="#ffe477" stroke-width="2.5"/>
+        <circle cx="20" cy="20" r="12" fill="#ffffff" stroke="#171633" stroke-width="1.5"/>
+        <polygon points="20,13 25,17 23,23 17,23 15,17" fill="#171633"/>
+        <line x1="20" y1="8" x2="20" y2="13" stroke="#171633" stroke-width="1.5"/>
+        <line x1="29" y1="15" x2="25" y2="17" stroke="#171633" stroke-width="1.5"/>
+        <line x1="26" y1="28" x2="23" y2="23" stroke="#171633" stroke-width="1.5"/>
+        <line x1="14" y1="28" x2="17" y2="23" stroke="#171633" stroke-width="1.5"/>
+        <line x1="11" y1="15" x2="15" y2="17" stroke="#171633" stroke-width="1.5"/>
+      </svg>`;
+    }
+
+    const styles = {
+      rma:  { shape: "circle", bg: "#f5f6fa", border: "#d4af37", pattern: "sash", accent: "#00529f", text: "#1a237e", label: "RMA" },
+      fcb:  { shape: "shield", bg: "#004d98", border: "#edbb00", pattern: "stripes", accent: "#a50044", text: "#ffe477", label: "FCB" },
+      atm:  { shape: "shield", bg: "#ffffff", border: "#1e3264", pattern: "stripes", accent: "#cb3524", text: "#1e3264", label: "ATM" },
+      sev:  { shape: "shield", bg: "#ffffff", border: "#d4021d", pattern: "sash", accent: "#d4021d", text: "#171633", label: "SEV" },
+      mun:  { shape: "shield", bg: "#da291c", border: "#fbe122", pattern: "clean", accent: "#fbe122", text: "#fbe122", label: "MUN" },
+      mci:  { shape: "circle", bg: "#6cabdd", border: "#ffffff", pattern: "ring", accent: "#1c2c5b", text: "#1c2c5b", label: "MCI" },
+      liv:  { shape: "shield", bg: "#c8102e", border: "#f6eb61", pattern: "clean", accent: "#00b2a9", text: "#f6eb61", label: "LIV" },
+      ars:  { shape: "shield", bg: "#ef0107", border: "#ffffff", pattern: "half", accent: "#9c824a", text: "#ffffff", label: "ARS" },
+      fcbm: { shape: "circle", bg: "#dc052d", border: "#ffffff", pattern: "diamond", accent: "#0066b2", text: "#ffffff", label: "BAY" },
+      bvb:  { shape: "circle", bg: "#fde100", border: "#111111", pattern: "ring", accent: "#111111", text: "#111111", label: "BVB" },
+      b04:  { shape: "circle", bg: "#e32221", border: "#111111", pattern: "half", accent: "#111111", text: "#ffffff", label: "B04" },
+      rbl:  { shape: "shield", bg: "#ffffff", border: "#dd0741", pattern: "sash", accent: "#001f4d", text: "#dd0741", label: "RBL" }
+    };
+
+    const s = styles[t.id] || {
+      shape: "shield", bg: t.primary, border: t.secondary,
+      pattern: "clean", accent: t.secondary, text: "#ffffff", label: t.short
+    };
+    const clipId = `clip_${t.id}_${Math.random().toString(36).slice(2, 7)}`;
+
+    let outerShape = "";
+    let clipShape = "";
+    if (s.shape === "circle") {
+      outerShape = `<circle cx="20" cy="20" r="17" fill="${s.bg}" stroke="${s.border}" stroke-width="3"/>`;
+      clipShape = `<circle cx="20" cy="20" r="16"/>`;
+    } else {
+      const shieldPath = "M20 3 L35 8 L33 23 C32 30 26 35 20 38 C14 35 8 30 7 23 L5 8 Z";
+      outerShape = `<path d="${shieldPath}" fill="${s.bg}" stroke="${s.border}" stroke-width="2.6" stroke-linejoin="round"/>`;
+      clipShape = `<path d="${shieldPath}"/>`;
+    }
+
+    let patternEl = "";
+    if (s.pattern === "stripes") {
+      patternEl = `
+        <rect x="8" y="3" width="6" height="35" fill="${s.accent}"/>
+        <rect x="20" y="3" width="6" height="35" fill="${s.accent}"/>
+        <rect x="30" y="3" width="6" height="35" fill="${s.accent}"/>`;
+    } else if (s.pattern === "sash") {
+      patternEl = `<polygon points="0,28 28,0 38,0 10,38 0,38" fill="${s.accent}" opacity="0.88"/>`;
+    } else if (s.pattern === "half") {
+      patternEl = `<rect x="20" y="0" width="20" height="40" fill="${s.accent}" opacity="0.82"/>`;
+    } else if (s.pattern === "diamond") {
+      patternEl = `
+        <polygon points="20,6 32,20 20,34 8,20" fill="${s.accent}"/>
+        <polygon points="20,12 26,20 20,28 14,20" fill="#ffffff" opacity="0.9"/>`;
+    } else if (s.pattern === "ring") {
+      patternEl = `<circle cx="20" cy="20" r="12" fill="none" stroke="${s.accent}" stroke-width="2.5"/>`;
+    }
+
+    return `<svg width="${size}" height="${size}" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg">
+      <defs><clipPath id="${clipId}">${clipShape}</clipPath></defs>
+      ${outerShape}
+      <g clip-path="url(#${clipId})">${patternEl}</g>
+      <rect x="5" y="13.5" width="30" height="13" rx="3" fill="rgba(18,19,41,0.78)" stroke="${s.border}" stroke-width="1"/>
+      <text x="20" y="23.5" text-anchor="middle" font-family="monospace" font-weight="bold" font-size="9.5" fill="${s.text}">${s.label}</text>
+    </svg>`;
+  }
+
+  // Render real Wikimedia club crest image with automatic SVG fallback on error
+  function renderTeamLogo(container, team, size = 34) {
+    if (!container || !team) return;
+    container.innerHTML = "";
+    if (!team.logoUrl) {
+      container.innerHTML = createTeamLogoSVG(team, size);
+      return;
+    }
+    const img = document.createElement("img");
+    img.src = team.logoUrl;
+    img.alt = team.name + " 로고";
+    img.referrerPolicy = "no-referrer";
+    img.style.width = size + "px";
+    img.style.height = size + "px";
+    img.style.objectFit = "contain";
+    img.style.display = "block";
+    img.onerror = function () {
+      container.innerHTML = createTeamLogoSVG(team, size);
+    };
+    container.appendChild(img);
+  }
+
+  // Strictly managed 3-screen switcher (no .hidden class conflicts)
+  function showScreen(screenNum) {
+    const s1 = $("screen1Mode");
+    const s2 = $("screen2Setup");
+    const s3 = $("screen3Game");
+    if (s1) s1.style.display = screenNum === 1 ? "flex" : "none";
+    if (s2) s2.style.display = screenNum === 2 ? "flex" : "none";
+    if (s3) s3.style.display = screenNum === 3 ? "block" : "none";
+
+    if (screenNum === 1) {
+      screen = "start";
+      updateHistoryUI();
+    } else if (screenNum === 2) {
+      screen = "setup";
+      const isTeam = selectedMatchMode === "team";
+      if ($("setupTitle")) $("setupTitle").textContent = isTeam ? "🏆 팀 선정 플레이 설정" : "⚡ 개인 플레이 설정";
+      if ($("setupSubtitle")) $("setupSubtitle").textContent = isTeam ? "닉네임, 조작 모드, 내 팀/상대 팀을 선택하세요" : "닉네임과 조작 모드를 선택하고 바로 시작하세요";
+      if ($("teamSelectWrap")) $("teamSelectWrap").style.display = isTeam ? "block" : "none";
+      updateTeamPreviews();
+    } else if (screenNum === 3) {
+      screen = "playing";
+    }
+  }
+
+  // Safe localStorage match history
+  const HISTORY_KEY = "pixel_penalty_history_v1";
+  let history = [];
+  try {
+    const saved = localStorage.getItem(HISTORY_KEY);
+    if (saved) history = JSON.parse(saved);
+    if (!Array.isArray(history)) history = [];
+  } catch (e) {
+    history = [];
+  }
+
+  function saveHistory(result) {
+    const now = new Date();
+    const dateStr = `${now.getMonth() + 1}/${now.getDate()}`;
+    history.unshift({
+      name: playerName,
+      result,
+      score: `${playerScore}:${aiScore}`,
+      sudden: isSuddenDeath,
+      date: dateStr
+    });
+    if (history.length > 8) history = history.slice(0, 8);
+    try {
+      localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
+    } catch (e) {
+      // Ignore storage quota errors
+    }
+  }
+
+  function updateHistoryUI() {
+    ["historyList", "startHistoryList", "resultHistoryList"].forEach(id => {
+      const el = $(id);
+      if (!el) return;
+      el.innerHTML = "";
+      if (history.length === 0) {
+        el.innerHTML = '<div style="text-align:center;color:#9d97c4;font-size:12px;padding:6px 0;">아직 경기 기록이 없습니다.</div>';
+        return;
+      }
+      history.forEach(item => {
+        const row = document.createElement("div");
+        row.className = "history-row";
+        const left = document.createElement("span");
+        const tag = document.createElement("span");
+        tag.className = item.result === "WIN" ? "win-tag" : "lose-tag";
+        tag.textContent = item.result === "WIN" ? "승" : "패";
+        left.append(tag, document.createTextNode(` ${item.name}${item.sudden ? " (SD)" : ""}`));
+        const right = document.createElement("span");
+        right.textContent = `${item.score} · ${item.date}`;
+        row.append(left, right);
+        el.appendChild(row);
+      });
+    });
+  }
+
+  // Safe Web Audio API 8-bit SFX
+  let audioCtx = null;
+  let muted = false;
+
+  function ensureAudio() {
+    if (muted) return null;
+    try {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx && audioCtx.state === "suspended") {
+        audioCtx.resume().catch(() => {});
+      }
+      return audioCtx;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function playTone(freq, endFreq, dur, type = "square", vol = 0.08, delay = 0) {
+    try {
+      const ac = ensureAudio();
+      if (!ac) return;
+      const now = ac.currentTime + delay;
+      const osc = ac.createOscillator();
+      const gain = ac.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      if (endFreq !== freq) {
+        osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), now + dur);
+      }
+      gain.gain.setValueAtTime(vol, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      osc.connect(gain);
+      gain.connect(ac.destination);
+      osc.start(now);
+      osc.stop(now + dur + 0.02);
+    } catch (e) {
+      // Ignore audio errors
+    }
+  }
+
+  const sfxClick = () => playTone(620, 740, 0.04, "square", 0.04);
+  const sfxWhistle = () => {
+    playTone(1220, 1480, 0.12, "triangle", 0.07, 0);
+    playTone(1360, 1140, 0.16, "triangle", 0.07, 0.14);
+  };
+  const sfxKick = () => playTone(190, 52, 0.14, "sawtooth", 0.12);
+  const sfxSave = () => playTone(340, 130, 0.18, "square", 0.1);
+  const sfxMiss = () => playTone(220, 90, 0.26, "sawtooth", 0.08);
+  const sfxGoal = () => {
+    playTone(523, 523, 0.1, "square", 0.09, 0);
+    playTone(659, 659, 0.1, "square", 0.09, 0.1);
+    playTone(784, 784, 0.12, "square", 0.09, 0.2);
+    playTone(1046, 1046, 0.3, "square", 0.1, 0.32);
+  };
+
+  // Precomputed stars
+  const stars = Array.from({ length: 34 }, (_, i) => ({
+    x: (i * 19 + 13) % W,
+    y: (i * 11 + 7) % 86,
+    phase: i * 0.7
+  }));
+
+  // Game state variables
+  let turn = "player"; // player | ai
+  let phase = "aim"; // aim | charging | kicking | aiRunup | aiKicking | banner
+  let round = 1;
+  let isSuddenDeath = false;
+  let playerScore = 0;
+  let aiScore = 0;
+  let playerResults = [];
+  let aiResults = [];
+  let shotResolved = false;
+
+  let power = 0;
+  let powerDir = 1;
+  let shotCurve = 0;
+
+  let animTime = 0;
+  let lastTimestamp = 0;
+  let bannerText = "";
+  let bannerColor = "#ffe477";
+  let bannerTimer = 0;
+  let defTimer = 0;
+  let fireworks = [];
+  let netRipple = 0;
+  let shotOutcome = "";
+
+  const cam = { active: false, zoom: 1, x: W / 2, y: H / 2 };
+  const decisiveBanner = { active: false, timer: 0, maxTimer: 0.8, title: "", sub: "", color: "#ffd166" };
+  const keys = { w: false, a: false, s: false, d: false };
+  let isChargingInput = false;
+
+  const aim = { x: GOAL_CX, y: 204 };
+  const ball = {
+    x: GOAL_CX, y: 416, r: 18,
+    sx: GOAL_CX, sy: 416, tx: GOAL_CX, ty: 204,
+    t: 0, dur: 0.65, arc: 54, curveAmt: 0, spin: 0,
+    isFastCenter: false, isCurveShot: false, trail: []
+  };
+  const aiKeeper = {
+    x: GOAL_CX, startX: GOAL_CX, targetX: GOAL_CX,
+    diveDir: 0, diveProgress: 0, diveSpeed: 1, jumping: false, trail: []
+  };
+  const glove = {
+    x: W / 2, y: 350, tx: W / 2, ty: 350, flash: 0, trail: []
+  };
+
+  function setStatus(msg) {
+    const el = $("statusText");
+    if (el) el.textContent = msg;
+  }
+
+  function resetCamera() {
+    cam.active = false;
+    cam.zoom = 1;
+    cam.x = W / 2;
+    cam.y = H / 2;
+  }
+
+  function resetDecisiveBanner() {
+    decisiveBanner.active = false;
+    decisiveBanner.timer = 0;
+    decisiveBanner.maxTimer = 0.8;
+    decisiveBanner.title = "";
+    decisiveBanner.sub = "";
+    decisiveBanner.color = "#ffd166";
+  }
+
+  function showDecisiveBanner(isPlayerTurn) {
+    decisiveBanner.active = true;
+    decisiveBanner.timer = 0.8;
+    decisiveBanner.maxTimer = 0.8;
+    if (isPlayerTurn) {
+      decisiveBanner.title = "FINAL KICK";
+      decisiveBanner.sub = "운명을 가르는 마지막 일격";
+      decisiveBanner.color = "#ffd166";
+    } else {
+      decisiveBanner.title = "MATCH POINT";
+      decisiveBanner.sub = "승부를 결정짓는 최후의 선방";
+      decisiveBanner.color = "#ff6b6b";
+    }
+  }
+
+  function resetAiKeeper() {
+    aiKeeper.x = GOAL_CX;
+    aiKeeper.startX = GOAL_CX;
+    aiKeeper.targetX = GOAL_CX;
+    aiKeeper.diveDir = 0;
+    aiKeeper.diveProgress = 0;
+    aiKeeper.diveSpeed = 1;
+    aiKeeper.jumping = false;
+    aiKeeper.trail = [];
+  }
+
+  function resetBall() {
+    ball.x = GOAL_CX;
+    ball.y = 416;
+    ball.r = 18;
+    ball.sx = GOAL_CX;
+    ball.sy = 416;
+    ball.tx = GOAL_CX;
+    ball.ty = 204;
+    ball.t = 0;
+    ball.dur = 0.65;
+    ball.arc = 54;
+    ball.curveAmt = 0;
+    ball.spin = 0;
+    ball.isFastCenter = false;
+    ball.isCurveShot = false;
+    ball.trail = [];
+  }
+
+  function setCurve(dir) {
+    shotCurve = dir;
+    document.querySelectorAll(".curve-btn").forEach(btn => {
+      btn.classList.toggle("active", Number(btn.dataset.curve) === dir);
+    });
+  }
+
+  function setGameMode(mode) {
+    gameMode = mode === "mobile" ? "mobile" : "pc";
+    document.querySelectorAll("#controlModeSelector .mode-btn[data-mode]").forEach(btn => {
+      btn.classList.toggle("active", btn.dataset.mode === gameMode);
+    });
+    const ga = $("guideAttack");
+    if (ga) {
+      ga.innerHTML = gameMode === "mobile"
+        ? '<b>2. 공격:</b> 화면 하단 <b>방향 버튼</b> 조준 + 감아차기 + <b>⚽ 슛 차기</b> 길게 눌렀다 놓기!'
+        : '<b>2. 공격:</b> <span class="key-cap">W</span><span class="key-cap">A</span><span class="key-cap">S</span><span class="key-cap">D</span> 조준 + <span class="key-cap">Q</span>/<span class="key-cap">E</span> 감아차기 + <b>마우스/Space 유지 → 놓기</b>!';
+    }
+    updateScoreboard();
+  }
+
+  function populateTeamSelects() {
+    const leagues = ["라리가", "프리미어리그", "분데스리가"];
+    [$("playerTeamSelect"), $("aiTeamSelect")].forEach(sel => {
+      if (!sel) return;
+      sel.innerHTML = "";
+
+      const defaultOpt = document.createElement("option");
+      defaultOpt.value = "none";
+      defaultOpt.textContent = "팀 없음 (기본)";
+      sel.appendChild(defaultOpt);
+
+      leagues.forEach(lg => {
+        const group = document.createElement("optgroup");
+        group.label = lg;
+        TEAMS.filter(t => t.league === lg).forEach(t => {
+          const opt = document.createElement("option");
+          opt.value = t.id;
+          opt.textContent = `${t.name} (${t.short})`;
+          group.appendChild(opt);
+        });
+        sel.appendChild(group);
+      });
+    });
+    updateTeamPreviews();
+  }
+
+  function updateTeamPreviews() {
+    const pTeam = getTeamById(playerTeamId);
+    const aTeam = getTeamById(aiTeamId);
+    const pPrev = $("playerTeamPreview");
+    const aPrev = $("aiTeamPreview");
+    const pLogo = $("playerTeamLogo");
+    const aLogo = $("aiTeamLogo");
+    if (pLogo) renderTeamLogo(pLogo, pTeam, 34);
+    if (aLogo) renderTeamLogo(aLogo, aTeam, 34);
+    if (pPrev) {
+      pPrev.innerHTML = `<span class="team-swatch" style="background:${pTeam.playerPrimary};"></span><span class="team-swatch" style="background:${pTeam.playerSecondary};"></span>${pTeam.id === "none" ? "기본 유니폼" : pTeam.name}`;
+    }
+    if (aPrev) {
+      aPrev.innerHTML = `<span class="team-swatch" style="background:${aTeam.primary};"></span><span class="team-swatch" style="background:${aTeam.secondary};"></span>${aTeam.id === "none" ? "기본 유니폼" : aTeam.name}`;
+    }
+  }
+
+  function updateScoreboard() {
+    const pTeam = getTeamById(playerTeamId);
+    const aTeam = getTeamById(aiTeamId);
+    if ($("pScoreLogo")) renderTeamLogo($("pScoreLogo"), pTeam, 24);
+    if ($("aiScoreLogo")) renderTeamLogo($("aiScoreLogo"), aTeam, 24);
+    if ($("pNameLabel")) $("pNameLabel").textContent = pTeam.id === "none" ? playerName : `${playerName} · ${pTeam.short}`;
+    if ($("aiNameLabel")) $("aiNameLabel").textContent = aTeam.id === "none" ? "상대" : aTeam.name;
+    if ($("pScoreLabel")) $("pScoreLabel").textContent = String(playerScore);
+    if ($("aiScoreLabel")) $("aiScoreLabel").textContent = String(aiScore);
+    if ($("roundModeLabel")) $("roundModeLabel").textContent = isSuddenDeath ? "SUDDEN DEATH" : "ROUND";
+    if ($("roundNumLabel")) $("roundNumLabel").textContent = isSuddenDeath ? `SD ${round - 5}` : `${round} / 5`;
+
+    const badge = $("turnBadge");
+    if (badge) {
+      badge.textContent = turn === "player" ? "공격" : "수비";
+      badge.className = turn === "player" ? "turn-badge" : "turn-badge def";
+    }
+
+    const curveBar = $("curveBar");
+    if (curveBar) {
+      curveBar.style.display = screen === "playing" && turn === "player" ? "flex" : "none";
+    }
+
+    const mobileControls = $("mobileControls");
+    if (mobileControls) {
+      const showMobile =
+        screen === "playing" &&
+        gameMode === "mobile" &&
+        turn === "player" &&
+        (phase === "aim" || phase === "charging");
+      mobileControls.style.display = showMobile ? "flex" : "none";
+    }
+
+    const renderDots = (elId, arr) => {
+      const container = $(elId);
+      if (!container) return;
+      container.innerHTML = "";
+      const total = Math.max(5, arr.length);
+      for (let i = 0; i < total; i++) {
+        const d = document.createElement("span");
+        d.className = "dot";
+        if (i < arr.length) d.classList.add(arr[i] ? "goal" : "miss");
+        container.appendChild(d);
+      }
+    };
+    renderDots("pDots", playerResults);
+    renderDots("aiDots", aiResults);
+  }
+
+  function spawnFireworks(cx, cy, color = "#ffe477") {
+    const palette = [color, "#ffe477", "#64ff9e", "#6ce5ff", "#ff6ea8"];
+    for (let i = 0; i < 26; i++) {
+      const ang = (Math.PI * 2 * i) / 26 + (Math.random() - 0.5) * 0.3;
+      const spd = 65 + Math.random() * 145;
+      const maxLife = 0.55 + Math.random() * 0.45;
+      fireworks.push({
+        x: cx, y: cy,
+        vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd,
+        color: palette[i % palette.length],
+        size: 3 + (i % 3), life: maxLife, maxLife
+      });
+    }
+  }
+
+  function isDecisiveShot(isPlayerShot) {
+    const pCount = playerResults.length;
+    const aCount = aiResults.length;
+    const canEndWith = (pScore, aScore, pCnt, aCnt) => {
+      if (!isSuddenDeath) {
+        const pLeft = 5 - pCnt;
+        const aLeft = 5 - aCnt;
+        if (pScore > aScore + aLeft) return true;
+        if (aScore > pScore + pLeft) return true;
+        if (pCnt === 5 && aCnt === 5 && pScore !== aScore) return true;
+        return false;
+      }
+      return pCnt === aCnt && pScore !== aScore;
+    };
+    if (isPlayerShot) {
+      return canEndWith(playerScore + 1, aiScore, pCount + 1, aCount) || canEndWith(playerScore, aiScore, pCount + 1, aCount);
+    }
+    return canEndWith(playerScore, aiScore + 1, pCount, aCount + 1) || canEndWith(playerScore, aiScore, pCount, aCount + 1);
+  }
+
+  function getCurveOffset(curveDir) {
+    return curveDir * 68;
+  }
+
+  // Exact power-gauge goal probability formula:
+  // 0~22% or 83~100%: 16%
+  // 23~82%: starts at 46% at 23, scales +3% per 5 power up to 79% at 78~82
+  function getGoalChanceFromPower(p) {
+    const val = Math.max(0, Math.min(100, Math.round(p)));
+    let chance = 0.16;
+    if (val >= 23 && val <= 82) {
+      chance = 0.46 + Math.floor((val - 23) / 5) * 0.03;
+    }
+    return Math.max(0.01, Math.min(0.99, chance));
+  }
+
+  function resetTurn() {
+    isChargingInput = false;
+    shotResolved = false;
+    bannerText = "";
+    bannerTimer = 0;
+    netRipple = 0;
+    shotOutcome = "";
+    power = 0;
+    powerDir = 1;
+    setCurve(0);
+    keys.w = keys.a = keys.s = keys.d = false;
+    resetCamera();
+    resetDecisiveBanner();
+    resetAiKeeper();
+    resetBall();
+    aim.x = GOAL_CX;
+    aim.y = 204;
+
+    if (turn === "player") {
+      phase = "aim";
+      setStatus(
+        gameMode === "mobile"
+          ? "방향 버튼으로 조준 + 감아차기 + ⚽ 슛 차기 버튼을 길게 눌렀다 놓으세요!"
+          : "WASD 조준 + Q/E 감아차기 + 마우스/Space 유지 후 놓아서 슛!"
+      );
+      if (isDecisiveShot(true)) showDecisiveBanner(true);
+    } else {
+      phase = "aiRunup";
+      defTimer = 0;
+      ball.x = W / 2;
+      ball.y = 192;
+      ball.r = 9;
+      glove.x = W / 2;
+      glove.y = 350;
+      glove.tx = W / 2;
+      glove.ty = 350;
+      glove.trail = [];
+      setStatus("준비하세요! 날아오는 공을 직접 클릭(터치)해서 막으세요!");
+      if (isDecisiveShot(false)) showDecisiveBanner(false);
+    }
+    updateScoreboard();
+  }
+
+  function startGame() {
+    ensureAudio();
+    sfxWhistle();
+    const nameInput = $("playerNameInput");
+    const rawName = nameInput && nameInput.value ? nameInput.value.trim() : "";
+    playerName = rawName.length > 0 ? rawName : "PLAYER";
+
+    if (selectedMatchMode === "team") {
+      const pSel = $("playerTeamSelect");
+      const aSel = $("aiTeamSelect");
+      playerTeamId = pSel && pSel.value ? pSel.value : "none";
+      aiTeamId = aSel && aSel.value ? aSel.value : "none";
+    } else {
+      playerTeamId = "none";
+      aiTeamId = "none";
+    }
+    updateTeamPreviews();
+
+    round = 1;
+    isSuddenDeath = false;
+    playerScore = 0;
+    aiScore = 0;
+    playerResults = [];
+    aiResults = [];
+    fireworks = [];
+    turn = "player";
+
+    const res = $("resultScreen");
+    if (res) res.style.display = "none";
+    showScreen(3);
+    resetTurn();
+  }
+
+  function returnToStart() {
+    isChargingInput = false;
+    shotResolved = false;
+    bannerText = "";
+    bannerTimer = 0;
+    fireworks = [];
+    keys.w = keys.a = keys.s = keys.d = false;
+    resetCamera();
+    resetDecisiveBanner();
+    resetAiKeeper();
+    resetBall();
+    setCurve(0);
+    const res = $("resultScreen");
+    if (res) res.style.display = "none";
+    showScreen(1);
+    updateScoreboard();
+  }
+
+  function finishGame(didWin) {
+    screen = "result";
+    resetCamera();
+    saveHistory(didWin ? "WIN" : "LOSE");
+    updateHistoryUI();
+    if ($("resultTitle")) {
+      $("resultTitle").textContent = didWin ? "🏆 WIN!" : "💔 LOSE";
+      $("resultTitle").style.color = didWin ? "#64ff9e" : "#ff5d7c";
+    }
+    if ($("resultSub")) {
+      $("resultSub").textContent = didWin
+        ? `${playerName} 승리! 환상적인 승부차기였습니다!`
+        : `상대에게 패배했습니다. 다시 도전해 보세요!`;
+    }
+    if ($("resultScore")) $("resultScore").textContent = `${playerScore} : ${aiScore}`;
+    const res = $("resultScreen");
+    if (res) res.style.display = "flex";
+    if (didWin) spawnFireworks(W / 2, H / 2 - 40, "#64ff9e");
+  }
+
+  function checkMatchEnd() {
+    const pCnt = playerResults.length;
+    const aCnt = aiResults.length;
+    if (!isSuddenDeath) {
+      const pLeft = 5 - pCnt;
+      const aLeft = 5 - aCnt;
+      if (playerScore > aiScore + aLeft) { finishGame(true); return true; }
+      if (aiScore > playerScore + pLeft) { finishGame(false); return true; }
+      if (pCnt === 5 && aCnt === 5) {
+        if (playerScore > aiScore) { finishGame(true); return true; }
+        if (aiScore > playerScore) { finishGame(false); return true; }
+        isSuddenDeath = true;
+        setStatus("동점! 서든데스(연장 승부차기) 돌입!");
+        sfxWhistle();
+      }
+    } else if (pCnt === aCnt && playerScore !== aiScore) {
+      finishGame(playerScore > aiScore);
+      return true;
+    }
+    return false;
+  }
+
+  function advanceTurn() {
+    if (checkMatchEnd()) return;
+    if (turn === "player") {
+      turn = "ai";
+    } else {
+      turn = "player";
+      round += 1;
+    }
+    resetTurn();
+  }
+
+  function triggerBanner(text, color, dur = 1.25) {
+    phase = "banner";
+    bannerText = text;
+    bannerColor = color;
+    bannerTimer = dur;
+  }
+
+  function startCharging() {
+    if (screen !== "playing" || turn !== "player" || phase !== "aim") return;
+    isChargingInput = true;
+    phase = "charging";
+    power = 0;
+    powerDir = 1;
+    const shootBtn = $("mobileShootBtn");
+    if (shootBtn) shootBtn.classList.add("charging");
+  }
+
+  function releaseShot() {
+    if (screen !== "playing" || turn !== "player" || phase !== "charging") return;
+    isChargingInput = false;
+    const shootBtn = $("mobileShootBtn");
+    if (shootBtn) shootBtn.classList.remove("charging");
+
+    phase = "kicking";
+    shotResolved = false;
+
+    cam.active = isDecisiveShot(true);
+    cam.zoom = 1;
+    cam.x = W / 2;
+    cam.y = H / 2;
+
+    const curveAmt = getCurveOffset(shotCurve);
+    const finalTargetX = aim.x + curveAmt * 0.28;
+    const arc = 54 + (GOAL.bottom - aim.y) * 0.22;
+
+    const val = Math.max(0, Math.min(100, Math.round(power)));
+    const goalChance = getGoalChanceFromPower(power);
+    const roll = Math.random();
+
+    if (roll < goalChance) {
+      shotOutcome = "GOAL";
+    } else if (val >= 95 && Math.random() < 0.45) {
+      shotOutcome = "MISS";
+    } else {
+      shotOutcome = "SAVED";
+    }
+
+    ball.sx = GOAL_CX;
+    ball.sy = 416;
+    ball.tx = shotOutcome === "MISS" ? (finalTargetX >= GOAL_CX ? GOAL.right + 36 : GOAL.left - 36) : finalTargetX;
+    ball.ty = shotOutcome === "MISS" ? Math.max(GOAL.top - 24, aim.y - 24) : aim.y;
+    ball.t = 0;
+    ball.dur = val <= 22 ? 0.78 : val >= 83 ? 0.56 : 0.64;
+    ball.arc = arc;
+    ball.curveAmt = curveAmt;
+    ball.spin = 0;
+    ball.isCurveShot = shotCurve !== 0;
+    ball.trail = [];
+
+    aiKeeper.startX = GOAL_CX;
+    aiKeeper.x = GOAL_CX;
+    aiKeeper.diveProgress = 0;
+    aiKeeper.jumping = true;
+    aiKeeper.trail = [];
+    aiKeeper.diveDir = finalTargetX < GOAL_CX - 18 ? -1 : finalTargetX > GOAL_CX + 18 ? 1 : 0;
+
+    if (shotOutcome === "SAVED") {
+      aiKeeper.targetX = Math.max(GOAL.left + 26, Math.min(GOAL.right - 26, finalTargetX));
+      aiKeeper.diveSpeed = 1.15;
+    } else {
+      const shortDist = 48 + Math.random() * 22;
+      const diveSide = finalTargetX >= GOAL_CX ? 1 : -1;
+      aiKeeper.targetX = Math.max(GOAL.left + 32, Math.min(GOAL.right - 32, finalTargetX - diveSide * shortDist));
+      aiKeeper.diveSpeed = 0.96;
+    }
+
+    sfxKick();
+    updateScoreboard();
+  }
+
+  function resolvePlayerShot() {
+    if (shotResolved) return;
+    shotResolved = true;
+    if (shotOutcome === "GOAL") {
+      playerScore += 1;
+      playerResults.push(true);
+      netRipple = 1;
+      sfxGoal();
+      spawnFireworks(ball.x, ball.y, "#64ff9e");
+      setStatus("GOAL! 멋진 슛으로 득점했습니다!");
+      triggerBanner("GOAL!", "#64ff9e", 1.25);
+    } else if (shotOutcome === "MISS") {
+      playerResults.push(false);
+      sfxMiss();
+      setStatus("MISS! 슛이 골대를 벗어났습니다!");
+      triggerBanner("MISS!", "#ffd166", 1.25);
+    } else {
+      playerResults.push(false);
+      sfxSave();
+      setStatus("SAVED! 상대 골키퍼가 슛을 막아냈습니다!");
+      triggerBanner("SAVED!", "#ff3b3b", 1.3);
+    }
+    updateScoreboard();
+  }
+
+  function resolveAiShot(wasSaved) {
+    if (shotResolved) return;
+    shotResolved = true;
+    if (wasSaved) {
+      aiResults.push(false);
+      glove.flash = 1;
+      sfxSave();
+      spawnFireworks(ball.x, ball.y, "#6ce5ff");
+      setStatus("SAVED! 나이스 선방입니다!");
+      triggerBanner("SAVED!", "#6ce5ff", 1.25);
+    } else {
+      aiScore += 1;
+      aiResults.push(true);
+      sfxMiss();
+      setStatus("실점! 상대가 골을 성공시켰습니다.");
+      triggerBanner("GOAL...", "#ff5d7c", 1.25);
+    }
+    updateScoreboard();
+  }
+
+  function getCanvasCoords(e) {
+    const rect = canvas.getBoundingClientRect();
+    let x = (e.clientX - rect.left) * (W / rect.width);
+    let y = (e.clientY - rect.top) * (H / rect.height);
+    if (cam.active && (phase === "kicking" || phase === "aiKicking")) {
+      x = (x - W / 2) / cam.zoom + cam.x;
+      y = (y - H / 2) / cam.zoom + cam.y;
+    }
+    return { x, y };
+  }
+
+  function update(dt) {
+    animTime += dt;
+    if (netRipple > 0) netRipple = Math.max(0, netRipple - dt * 1.8);
+    if (glove.flash > 0) glove.flash = Math.max(0, glove.flash - dt * 2.5);
+
+    if (decisiveBanner.active) {
+      decisiveBanner.timer -= dt;
+      if (decisiveBanner.timer <= 0) {
+        decisiveBanner.timer = 0;
+        decisiveBanner.active = false;
+      }
+    }
+
+    for (let i = fireworks.length - 1; i >= 0; i--) {
+      const p = fireworks[i];
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vy += 190 * dt;
+      p.life -= dt;
+      if (p.life <= 0) fireworks.splice(i, 1);
+    }
+
+    if (turn === "ai") {
+      const gSpeed = 300;
+      if (keys.a) glove.tx = Math.max(40, glove.tx - gSpeed * dt);
+      if (keys.d) glove.tx = Math.min(W - 40, glove.tx + gSpeed * dt);
+      if (keys.w) glove.ty = Math.max(115, glove.ty - gSpeed * dt);
+      if (keys.s) glove.ty = Math.min(H - 35, glove.ty + gSpeed * dt);
+      glove.x += (glove.tx - glove.x) * Math.min(1, dt * 20);
+      glove.y += (glove.ty - glove.y) * Math.min(1, dt * 20);
+      glove.trail.unshift({ x: glove.x, y: glove.y });
+      if (glove.trail.length > 6) glove.trail.pop();
+    }
+
+    if (screen !== "playing") return;
+
+    if (phase === "banner") {
+      bannerTimer -= dt;
+      if (bannerTimer <= 0) {
+        resetCamera();
+        advanceTurn();
+      }
+      return;
+    }
+
+    if (turn === "player") {
+      if (phase === "aim" || phase === "charging") {
+        const aimSpeed = 235;
+        if (keys.a) aim.x -= aimSpeed * dt;
+        if (keys.d) aim.x += aimSpeed * dt;
+        if (keys.w) aim.y -= aimSpeed * dt;
+        if (keys.s) aim.y += aimSpeed * dt;
+        aim.x = Math.max(GOAL.left + 12, Math.min(GOAL.right - 12, aim.x));
+        aim.y = Math.max(GOAL.top + 12, Math.min(GOAL.bottom - 12, aim.y));
+      }
+
+      if (phase === "charging") {
+        power += powerDir * 125 * dt;
+        if (power >= 100) { power = 100; powerDir = -1; }
+        else if (power <= 0) { power = 0; powerDir = 1; }
+      } else if (phase === "kicking") {
+        const timeScale = cam.active ? 0.65 : 1;
+        ball.t += (dt * timeScale) / ball.dur;
+        const p = Math.min(1, ball.t);
+
+        ball.x = ball.sx + (ball.tx - ball.sx) * p + Math.sin(p * Math.PI) * ball.curveAmt;
+        ball.y = ball.sy + (ball.ty - ball.sy) * p - Math.sin(p * Math.PI) * ball.arc;
+        ball.r = 18 - 10 * p;
+        ball.spin += dt * timeScale * (ball.curveAmt !== 0 ? 28 : 16);
+
+        if (cam.active) {
+          const targetZoom = 1 + Math.sin(p * Math.PI * 0.65) * 0.52;
+          cam.zoom += (targetZoom - cam.zoom) * Math.min(1, dt * 8);
+          cam.x += (ball.x - cam.x) * Math.min(1, dt * 10);
+          cam.y += (ball.y - cam.y) * Math.min(1, dt * 10);
+        }
+
+        ball.trail.unshift({ x: ball.x, y: ball.y, r: ball.r });
+        if (ball.trail.length > 10) ball.trail.pop();
+
+        if (aiKeeper.jumping) {
+          aiKeeper.diveProgress = Math.min(1, aiKeeper.diveProgress + dt * timeScale * aiKeeper.diveSpeed * 1.45);
+          const ease = 1 - Math.pow(1 - aiKeeper.diveProgress, 3);
+          aiKeeper.x = aiKeeper.startX + (aiKeeper.targetX - aiKeeper.startX) * ease;
+          aiKeeper.trail.unshift({ x: aiKeeper.x, p: aiKeeper.diveProgress });
+          if (aiKeeper.trail.length > 5) aiKeeper.trail.pop();
+        }
+
+        if (ball.t >= 1) resolvePlayerShot();
+      }
+    } else {
+      if (phase === "aiRunup") {
+        defTimer += dt;
+        if (defTimer >= 1.1) {
+          phase = "aiKicking";
+          shotResolved = false;
+
+          cam.active = isDecisiveShot(false);
+          cam.zoom = 1;
+          cam.x = W / 2;
+          cam.y = H / 2;
+
+          sfxKick();
+
+          const isCorner = Math.random() < 0.35;
+          let tx, ty;
+          if (isCorner) {
+            const leftSide = Math.random() < 0.5;
+            const upper = Math.random() < 0.5;
+            tx = leftSide ? 65 + Math.random() * 50 : 485 + Math.random() * 50;
+            ty = upper ? 125 + Math.random() * 55 : 345 + Math.random() * 65;
+          } else {
+            tx = 165 + Math.random() * 270;
+            ty = 190 + Math.random() * 200;
+          }
+
+          const isFastCenter = Math.abs(tx - W / 2) < 75 && !isCorner;
+          const isCurveShot = Math.random() < 0.45;
+          const curveDir = Math.random() < 0.5 ? -1 : 1;
+          const curveFactor = 0.72 + Math.random() * 0.48;
+
+          ball.sx = W / 2;
+          ball.sy = 192;
+          ball.tx = tx;
+          ball.ty = ty;
+          ball.t = 0;
+          ball.isFastCenter = isFastCenter;
+          ball.isCurveShot = isCurveShot;
+          ball.curveAmt = isCurveShot ? curveDir * 78 * curveFactor : 0;
+
+          if (isFastCenter) {
+            ball.dur = 0.55 + Math.random() * 0.06;
+            setStatus("⚡ 정면 고속 슛! 빠르게 클릭해서 막으세요!");
+          } else if (isCurveShot) {
+            ball.dur = 0.74 + Math.random() * 0.08;
+            setStatus("↷ 커브 슛! 휘어지는 공을 클릭하세요!");
+          } else {
+            ball.dur = 0.68 + Math.random() * 0.08;
+            setStatus("클릭(터치)해서 선방하세요!");
+          }
+          ball.trail = [];
+        }
+      } else if (phase === "aiKicking") {
+        const timeScale = cam.active ? 0.65 : 1;
+        ball.t += (dt * timeScale) / ball.dur;
+        const p = Math.min(1, ball.t);
+
+        ball.x = ball.sx + (ball.tx - ball.sx) * p + Math.sin(p * Math.PI) * ball.curveAmt;
+        ball.y = ball.sy + (ball.ty - ball.sy) * p - Math.sin(p * Math.PI) * 38;
+        ball.r = 9 + 23 * p;
+        ball.spin += dt * timeScale * (ball.isFastCenter ? 36 : 26);
+
+        if (cam.active) {
+          const targetZoom = 1 + Math.sin(p * Math.PI * 0.65) * 0.45;
+          cam.zoom += (targetZoom - cam.zoom) * Math.min(1, dt * 8);
+          cam.x += (ball.x - cam.x) * Math.min(1, dt * 10);
+          cam.y += (ball.y - cam.y) * Math.min(1, dt * 10);
+        }
+
+        ball.trail.unshift({ x: ball.x, y: ball.y, r: ball.r });
+        if (ball.trail.length > (ball.isFastCenter ? 14 : 9)) ball.trail.pop();
+
+        if (ball.t >= 1) resolveAiShot(false);
+      }
+    }
+  }
+
+  function drawSkyAndStadium(isDefense) {
+    const sky = ctx.createLinearGradient(0, 0, 0, 145);
+    sky.addColorStop(0, "#090a1d");
+    sky.addColorStop(1, "#1e1b44");
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, W, 145);
+
+    stars.forEach(s => {
+      const a = 0.45 + 0.55 * Math.sin(animTime * 2.5 + s.phase);
+      ctx.fillStyle = `rgba(255, 244, 196, ${a.toFixed(2)})`;
+      ctx.fillRect(s.x, s.y, 2, 2);
+    });
+
+    ctx.fillStyle = "#181533";
+    ctx.fillRect(0, 74, W, 72);
+
+    // Static crowd
+    const crowdColors = ["#ffe477", "#ff6ea8", "#6ce5ff", "#a54e91", "#64ff9e", "#ffffff"];
+    for (let row = 0; row < 4; row++) {
+      for (let col = 0; col < 50; col++) {
+        ctx.fillStyle = crowdColors[(col * 3 + row * 7) % crowdColors.length];
+        ctx.fillRect(col * 12 + 3, 82 + row * 12, 6, 6);
+      }
+    }
+
+    [52, W - 52].forEach(lx => {
+      ctx.fillStyle = "#3a3769";
+      ctx.fillRect(lx - 4, 24, 8, 56);
+      ctx.fillStyle = "#fff6b0";
+      ctx.fillRect(lx - 18, 16, 36, 12);
+      const beam = ctx.createLinearGradient(lx, 28, lx, 220);
+      beam.addColorStop(0, "rgba(255, 246, 176, 0.28)");
+      beam.addColorStop(1, "rgba(255, 246, 176, 0)");
+      ctx.fillStyle = beam;
+      ctx.beginPath();
+      ctx.moveTo(lx - 18, 28);
+      ctx.lineTo(lx + 18, 28);
+      ctx.lineTo(lx + 115, 230);
+      ctx.lineTo(lx - 115, 230);
+      ctx.closePath();
+      ctx.fill();
+    });
+
+    ctx.fillStyle = "#0e0c24";
+    ctx.fillRect(0, 134, W, 18);
+    ctx.fillStyle = "#ffe477";
+    ctx.font = "bold 11px monospace";
+    const scrollX = (animTime * 58) % 260;
+    for (let x = -260; x < W + 260; x += 260) {
+      ctx.fillText("★ PIXEL PENALTY · SHOOTOUT ★", x + scrollX, 147);
+    }
+
+    const grassTop = 152;
+    const stripes = 8;
+    const sh = (H - grassTop) / stripes;
+    for (let i = 0; i < stripes; i++) {
+      ctx.fillStyle = i % 2 === 0 ? (isDefense ? "#1d6a3e" : "#227a48") : (isDefense ? "#175632" : "#1b663b");
+      ctx.fillRect(0, grassTop + i * sh, W, sh + 1);
+    }
+
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.72)";
+    ctx.lineWidth = 3;
+    if (!isDefense) {
+      ctx.beginPath();
+      ctx.moveTo(60, 290);
+      ctx.lineTo(W - 60, 290);
+      ctx.lineTo(W - 14, 460);
+      ctx.lineTo(14, 460);
+      ctx.closePath();
+      ctx.stroke();
+
+      ctx.fillStyle = "#fff";
+      ctx.beginPath();
+      ctx.arc(GOAL_CX, 416, 5, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      ctx.beginPath();
+      ctx.moveTo(20, 490);
+      ctx.lineTo(95, 195);
+      ctx.lineTo(W - 95, 195);
+      ctx.lineTo(W - 20, 490);
+      ctx.stroke();
+    }
+  }
+
+  function drawSoccerBall(x, y, r, spinAngle) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(spinAngle);
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#171633";
+    ctx.lineWidth = Math.max(1.5, r * 0.14);
+    ctx.stroke();
+
+    ctx.fillStyle = "#171633";
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.34, 0, Math.PI * 2);
+    ctx.fill();
+    for (let i = 0; i < 5; i++) {
+      const a = (Math.PI * 2 * i) / 5;
+      ctx.beginPath();
+      ctx.arc(Math.cos(a) * r * 0.68, Math.sin(a) * r * 0.68, r * 0.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawAiKeeperSprite(x, y, diveAngle, alpha) {
+    const aTeam = getTeamById(aiTeamId);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.translate(x, y);
+    ctx.rotate(diveAngle);
+
+    ctx.fillStyle = "#1c1f4a";
+    ctx.fillRect(-14, 10, 10, 26);
+    ctx.fillRect(4, 10, 10, 26);
+
+    ctx.fillStyle = aTeam.primary;
+    ctx.fillRect(-18, -22, 36, 36);
+    ctx.strokeStyle = aTeam.secondary;
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(-18, -22, 36, 36);
+
+    ctx.fillStyle = "#ffcf9e";
+    ctx.fillRect(-38, -18, 22, 9);
+    ctx.fillRect(16, -18, 22, 9);
+    ctx.fillStyle = "#6ce5ff";
+    ctx.fillRect(-46, -22, 11, 16);
+    ctx.fillRect(35, -22, 11, 16);
+
+    ctx.fillStyle = "#ffcf9e";
+    ctx.beginPath();
+    ctx.arc(0, -32, 13, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#171633";
+    ctx.fillRect(-6, -35, 3, 3);
+    ctx.fillRect(3, -35, 3, 3);
+    ctx.restore();
+  }
+
+  function drawAttackView() {
+    drawSkyAndStadium(false);
+
+    const gW = GOAL.right - GOAL.left;
+    const gH = GOAL.bottom - GOAL.top;
+    ctx.fillStyle = "rgba(255, 255, 255, 0.14)";
+    ctx.fillRect(GOAL.left, GOAL.top, gW, gH);
+
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.42)";
+    ctx.lineWidth = 1;
+    const ripple = netRipple > 0 ? Math.sin(animTime * 34) * 5 * netRipple : 0;
+    for (let x = GOAL.left + 16; x < GOAL.right; x += 18) {
+      ctx.beginPath();
+      ctx.moveTo(x, GOAL.top);
+      ctx.lineTo(x + ripple, GOAL.bottom);
+      ctx.stroke();
+    }
+    for (let y = GOAL.top + 16; y < GOAL.bottom; y += 18) {
+      ctx.beginPath();
+      ctx.moveTo(GOAL.left, y);
+      ctx.lineTo(GOAL.right, y + ripple * 0.5);
+      ctx.stroke();
+    }
+
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 8;
+    ctx.beginPath();
+    ctx.moveTo(GOAL.left, GOAL.bottom);
+    ctx.lineTo(GOAL.left, GOAL.top);
+    ctx.lineTo(GOAL.right, GOAL.top);
+    ctx.lineTo(GOAL.right, GOAL.bottom);
+    ctx.stroke();
+
+    const diveAngle = aiKeeper.jumping ? aiKeeper.diveDir * Math.sin(aiKeeper.diveProgress * Math.PI * 0.65) * 1.15 : 0;
+    const jumpArc = aiKeeper.jumping ? Math.sin(aiKeeper.diveProgress * Math.PI) * 34 : 0;
+    aiKeeper.trail.forEach((tr, idx) => {
+      const trAngle = aiKeeper.diveDir * Math.sin(tr.p * Math.PI * 0.65) * 1.15;
+      const trJump = Math.sin(tr.p * Math.PI) * 34;
+      drawAiKeeperSprite(tr.x, GOAL.bottom - 38 - trJump, trAngle, 0.22 - idx * 0.04);
+    });
+    drawAiKeeperSprite(aiKeeper.x, GOAL.bottom - 38 - jumpArc, diveAngle, 1);
+
+    if (phase === "aim" || phase === "charging") {
+      const curveAmt = getCurveOffset(shotCurve);
+      const finalX = aim.x + curveAmt * 0.28;
+      const arc = 54 + (GOAL.bottom - aim.y) * 0.22;
+      for (let i = 1; i <= 8; i++) {
+        const p = i / 9;
+        const px = GOAL_CX + (finalX - GOAL_CX) * p + Math.sin(p * Math.PI) * curveAmt;
+        const py = 416 + (aim.y - 416) * p - Math.sin(p * Math.PI) * arc;
+        ctx.fillStyle = shotCurve !== 0 ? "rgba(108, 229, 255, 0.85)" : "rgba(255, 228, 119, 0.8)";
+        ctx.beginPath();
+        ctx.arc(px, py, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.save();
+      ctx.strokeStyle = "#ffe477";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(aim.x, aim.y, 16, 0, Math.PI * 2);
+      ctx.moveTo(aim.x - 22, aim.y);
+      ctx.lineTo(aim.x + 22, aim.y);
+      ctx.moveTo(aim.x, aim.y - 22);
+      ctx.lineTo(aim.x, aim.y + 22);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    ball.trail.forEach((tr, idx) => {
+      const alpha = (1 - idx / ball.trail.length) * 0.55;
+      ctx.fillStyle = ball.curveAmt !== 0
+        ? `rgba(108, 229, 255, ${alpha.toFixed(2)})`
+        : `rgba(255, 228, 119, ${alpha.toFixed(2)})`;
+      ctx.beginPath();
+      ctx.arc(tr.x, tr.y, Math.max(2, tr.r * 0.72), 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    drawSoccerBall(ball.x, ball.y, ball.r, ball.spin);
+
+    if (phase === "charging") {
+      const gx = 150, gy = 456, gw = 300, gh = 18;
+      const livePct = Math.round(power);
+      const liveChance = Math.round(getGoalChanceFromPower(power) * 100);
+      ctx.fillStyle = "#171633";
+      ctx.fillRect(gx, gy, gw, gh);
+      ctx.fillStyle = "rgba(100, 255, 158, 0.35)";
+      ctx.fillRect(gx + gw * 0.23, gy, gw * 0.6, gh);
+      ctx.fillStyle = livePct <= 22 ? "#6ce5ff" : livePct <= 82 ? "#64ff9e" : "#ff5d7c";
+      ctx.fillRect(gx, gy, (gw * power) / 100, gh);
+      ctx.strokeStyle = "#ffe477";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(gx, gy, gw, gh);
+      ctx.fillStyle = "#fff";
+      ctx.font = "bold 11px monospace";
+      ctx.textAlign = "center";
+      ctx.fillText(`POWER ${livePct}% · 성공률 ${liveChance}%`, W / 2, gy - 6);
+    }
+  }
+
+  function drawDefenseView() {
+    drawSkyAndStadium(true);
+
+    const aTeam = getTeamById(aiTeamId);
+    const pTeam = getTeamById(playerTeamId);
+    const kickOffset = phase === "aiRunup" ? Math.sin(defTimer * 10) * 5 : 0;
+    const kx = W / 2;
+    const ky = 176 - (phase === "aiRunup" ? defTimer * 6 : 6);
+    ctx.fillStyle = aTeam.primary;
+    ctx.fillRect(kx - 10, ky - 14 + kickOffset, 20, 24);
+    ctx.strokeStyle = aTeam.secondary;
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(kx - 10, ky - 14 + kickOffset, 20, 24);
+    ctx.fillStyle = "#ffcf9e";
+    ctx.beginPath();
+    ctx.arc(kx, ky - 20 + kickOffset, 8, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.85)";
+    ctx.lineWidth = 10;
+    ctx.beginPath();
+    ctx.moveTo(26, H);
+    ctx.lineTo(26, 98);
+    ctx.lineTo(W - 26, 98);
+    ctx.lineTo(W - 26, H);
+    ctx.stroke();
+
+    ball.trail.forEach((tr, idx) => {
+      const alpha = (1 - idx / ball.trail.length) * 0.65;
+      if (ball.isFastCenter) ctx.fillStyle = `rgba(255, 65, 65, ${alpha.toFixed(2)})`;
+      else if (ball.isCurveShot) ctx.fillStyle = `rgba(108, 229, 255, ${alpha.toFixed(2)})`;
+      else ctx.fillStyle = `rgba(255, 228, 119, ${alpha.toFixed(2)})`;
+      ctx.beginPath();
+      ctx.arc(tr.x, tr.y, Math.max(3, tr.r * 0.8), 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    drawSoccerBall(ball.x, ball.y, ball.r, ball.spin);
+
+    glove.trail.forEach((tr, idx) => {
+      ctx.fillStyle = `rgba(108, 229, 255, ${(0.28 - idx * 0.04).toFixed(2)})`;
+      ctx.beginPath();
+      ctx.arc(tr.x - 18, tr.y, 16, 0, Math.PI * 2);
+      ctx.arc(tr.x + 18, tr.y, 16, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    ctx.save();
+    ctx.fillStyle = glove.flash > 0 ? "#64ff9e" : "#ffffff";
+    ctx.strokeStyle = "#171633";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(glove.x - 20, glove.y, 18, 0, Math.PI * 2);
+    ctx.arc(glove.x + 20, glove.y, 18, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = pTeam.playerPrimary;
+    ctx.fillRect(glove.x - 32, glove.y + 12, 24, 14);
+    ctx.fillRect(glove.x + 8, glove.y + 12, 24, 14);
+    ctx.strokeStyle = pTeam.playerSecondary;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(glove.x - 32, glove.y + 12, 24, 14);
+    ctx.strokeRect(glove.x + 8, glove.y + 12, 24, 14);
+    ctx.restore();
+  }
+
+  function render() {
+    ctx.clearRect(0, 0, W, H);
+    const camOn = cam.active && (phase === "kicking" || phase === "aiKicking");
+    ctx.save();
+    if (camOn) {
+      ctx.translate(W / 2, H / 2);
+      ctx.scale(cam.zoom, cam.zoom);
+      ctx.translate(-cam.x, -cam.y);
+    }
+
+    if (turn === "player") drawAttackView();
+    else drawDefenseView();
+
+    fireworks.forEach(p => {
+      ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+      ctx.fillStyle = p.color;
+      ctx.fillRect(p.x, p.y, p.size, p.size);
+    });
+    ctx.globalAlpha = 1;
+    ctx.restore();
+
+    if (camOn) {
+      ctx.save();
+      const cx = W / 2, cy = H / 2;
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.28)";
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 16; i++) {
+        const ang = (i / 16) * Math.PI * 2 + animTime * 1.4;
+        const innerR = 175 + Math.sin(animTime * 22 + i) * 18;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(ang) * innerR, cy + Math.sin(ang) * innerR);
+        ctx.lineTo(cx + Math.cos(ang) * 390, cy + Math.sin(ang) * 390);
+        ctx.stroke();
+      }
+      ctx.fillStyle = "rgba(18, 19, 41, 0.85)";
+      ctx.fillRect(14, 14, 162, 28);
+      ctx.strokeStyle = "#ffe477";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(14, 14, 162, 28);
+      ctx.fillStyle = "#ffe477";
+      ctx.font = "bold 12px monospace";
+      ctx.textAlign = "left";
+      ctx.fillText("● BALL CAM · 결정적!", 22, 32);
+      ctx.restore();
+    }
+
+    if (phase === "banner") {
+      ctx.save();
+      ctx.fillStyle = "rgba(18, 19, 41, 0.86)";
+      ctx.fillRect(60, H / 2 - 46, W - 120, 92);
+      ctx.strokeStyle = bannerColor;
+      ctx.lineWidth = 4;
+      ctx.strokeRect(60, H / 2 - 46, W - 120, 92);
+      ctx.font = "bold 36px monospace";
+      ctx.textAlign = "center";
+      if (bannerText === "SAVED!" && bannerColor === "#ff3b3b") {
+        ctx.shadowColor = "rgba(255, 59, 59, 0.9)";
+        ctx.shadowBlur = 16;
+        ctx.lineWidth = 5;
+        ctx.strokeStyle = "#3a0000";
+        ctx.strokeText(bannerText, W / 2, H / 2 + 12);
+      }
+      ctx.fillStyle = bannerColor;
+      ctx.fillText(bannerText, W / 2, H / 2 + 12);
+      ctx.restore();
+    }
+
+    if (decisiveBanner.active) {
+      const elapsed = decisiveBanner.maxTimer - decisiveBanner.timer;
+      let alpha = 1;
+      if (elapsed < 0.12) alpha = elapsed / 0.12;
+      else if (decisiveBanner.timer < 0.22) alpha = decisiveBanner.timer / 0.22;
+      alpha = Math.max(0, Math.min(1, alpha));
+      const popScale = elapsed < 0.14 ? 0.82 + (elapsed / 0.14) * 0.22 : 1 + Math.sin(elapsed * 20) * 0.015;
+
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.translate(W / 2, H / 2 - 18);
+      ctx.scale(popScale, popScale);
+      ctx.fillStyle = "rgba(12, 13, 30, 0.88)";
+      ctx.fillRect(-230, -44, 460, 88);
+      ctx.strokeStyle = decisiveBanner.color;
+      ctx.lineWidth = 4;
+      ctx.strokeRect(-230, -44, 460, 88);
+      ctx.textAlign = "center";
+      ctx.font = "bold 32px monospace";
+      ctx.shadowColor = decisiveBanner.color;
+      ctx.shadowBlur = 14;
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = "#121329";
+      ctx.strokeText(decisiveBanner.title, 0, -2);
+      ctx.fillStyle = decisiveBanner.color;
+      ctx.fillText(decisiveBanner.title, 0, -2);
+      ctx.shadowBlur = 0;
+      ctx.font = "bold 14px monospace";
+      ctx.fillStyle = "#ffffff";
+      ctx.fillText(decisiveBanner.sub, 0, 26);
+      ctx.restore();
+    }
+  }
+
+  function gameLoop(ts) {
+    if (!lastTimestamp) lastTimestamp = ts;
+    const dt = Math.min(0.05, (ts - lastTimestamp) / 1000);
+    lastTimestamp = ts;
+    update(dt);
+    render();
+    requestAnimationFrame(gameLoop);
+  }
+
+  // Safely attach all DOM event listeners
+  populateTeamSelects();
+
+  if ($("btnModeTeam")) {
+    $("btnModeTeam").addEventListener("click", () => {
+      sfxClick();
+      selectedMatchMode = "team";
+      showScreen(2);
+    });
+  }
+  if ($("btnModeSolo")) {
+    $("btnModeSolo").addEventListener("click", () => {
+      sfxClick();
+      selectedMatchMode = "solo";
+      showScreen(2);
+    });
+  }
+  if ($("backToScreen1Btn")) {
+    $("backToScreen1Btn").addEventListener("click", () => {
+      sfxClick();
+      showScreen(1);
+    });
+  }
+  if ($("playerTeamSelect")) {
+    $("playerTeamSelect").addEventListener("change", e => {
+      sfxClick();
+      playerTeamId = e.target.value || "none";
+      updateTeamPreviews();
+      updateScoreboard();
+    });
+  }
+  if ($("aiTeamSelect")) {
+    $("aiTeamSelect").addEventListener("change", e => {
+      sfxClick();
+      aiTeamId = e.target.value || "none";
+      updateTeamPreviews();
+      updateScoreboard();
+    });
+  }
+  document.querySelectorAll("#controlModeSelector .mode-btn[data-mode]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      sfxClick();
+      setGameMode(btn.dataset.mode);
+    });
+  });
+  if ($("startBtn")) {
+    $("startBtn").addEventListener("click", () => {
+      sfxClick();
+      startGame();
+    });
+  }
+  if ($("restartBtn")) {
+    $("restartBtn").addEventListener("click", () => {
+      sfxClick();
+      startGame();
+    });
+  }
+  if ($("homeFromResultBtn")) {
+    $("homeFromResultBtn").addEventListener("click", () => {
+      sfxClick();
+      returnToStart();
+    });
+  }
+  if ($("playerNameInput")) {
+    $("playerNameInput").addEventListener("keydown", e => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        startGame();
+      }
+    });
+  }
+  if ($("muteBtn")) {
+    $("muteBtn").addEventListener("click", () => {
+      muted = !muted;
+      $("muteBtn").textContent = muted ? "🔇 SFX OFF" : "🔊 SFX ON";
+      if (!muted) sfxClick();
+    });
+  }
+  document.querySelectorAll(".curve-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      if (screen !== "playing" || turn !== "player") return;
+      sfxClick();
+      setCurve(Number(btn.dataset.curve));
+    });
+  });
+
+  // Mobile D-pad
+  document.querySelectorAll(".dpad-btn").forEach(btn => {
+    const dir = btn.dataset.dir;
+    const press = e => {
+      e.preventDefault();
+      if (screen !== "playing") return;
+      ensureAudio();
+      keys[dir] = true;
+      btn.classList.add("pressed");
+    };
+    const release = () => {
+      keys[dir] = false;
+      btn.classList.remove("pressed");
+    };
+    btn.addEventListener("pointerdown", press);
+    btn.addEventListener("pointerup", release);
+    btn.addEventListener("pointerleave", release);
+    btn.addEventListener("pointercancel", release);
+  });
+
+  const mobileShootBtn = $("mobileShootBtn");
+  if (mobileShootBtn) {
+    mobileShootBtn.addEventListener("pointerdown", e => {
+      e.preventDefault();
+      ensureAudio();
+      startCharging();
+    });
+    const endCharge = () => {
+      if (isChargingInput) releaseShot();
+    };
+    mobileShootBtn.addEventListener("pointerup", endCharge);
+    mobileShootBtn.addEventListener("pointercancel", endCharge);
+  }
+
+  // Keyboard controls
+  window.addEventListener("keydown", e => {
+    if (document.activeElement === $("playerNameInput")) return;
+    const code = e.code;
+    if (screen === "result" && code === "KeyR") {
+      e.preventDefault();
+      returnToStart();
+      return;
+    }
+    if (screen !== "playing") return;
+
+    if (code === "KeyW" || code === "ArrowUp") keys.w = true;
+    if (code === "KeyA" || code === "ArrowLeft") keys.a = true;
+    if (code === "KeyS" || code === "ArrowDown") keys.s = true;
+    if (code === "KeyD" || code === "ArrowRight") keys.d = true;
+
+    if (turn === "player" && (phase === "aim" || phase === "charging")) {
+      if (code === "KeyQ") setCurve(-1);
+      if (code === "KeyX") setCurve(0);
+      if (code === "KeyE") setCurve(1);
+    }
+    if (code === "Space" && turn === "player" && phase === "aim" && !e.repeat) {
+      e.preventDefault();
+      ensureAudio();
+      startCharging();
+    }
+  });
+
+  window.addEventListener("keyup", e => {
+    const code = e.code;
+    if (code === "KeyW" || code === "ArrowUp") keys.w = false;
+    if (code === "KeyA" || code === "ArrowLeft") keys.a = false;
+    if (code === "KeyS" || code === "ArrowDown") keys.s = false;
+    if (code === "KeyD" || code === "ArrowRight") keys.d = false;
+    if (code === "Space" && isChargingInput) {
+      releaseShot();
+    }
+  });
+
+  // Canvas pointer controls
+  canvas.addEventListener("pointerdown", e => {
+    ensureAudio();
+    if (screen !== "playing") return;
+    if (turn === "player" && phase === "aim") {
+      const { x, y } = getCanvasCoords(e);
+      if (x >= GOAL.left && x <= GOAL.right && y >= GOAL.top && y <= GOAL.bottom) {
+        aim.x = Math.max(GOAL.left + 12, Math.min(GOAL.right - 12, x));
+        aim.y = Math.max(GOAL.top + 12, Math.min(GOAL.bottom - 12, y));
+      }
+      startCharging();
+      return;
+    }
+    if (turn === "ai" && phase === "aiKicking" && !shotResolved) {
+      const { x, y } = getCanvasCoords(e);
+      glove.tx = x;
+      glove.ty = y;
+      glove.x = x;
+      glove.y = y;
+      if (Math.hypot(x - ball.x, y - ball.y) <= ball.r + 36) {
+        resolveAiShot(true);
+      }
+    }
+  });
+
+  canvas.addEventListener("pointermove", e => {
+    if (screen !== "playing") return;
+    if (turn === "player" && (phase === "aim" || phase === "charging")) {
+      const { x, y } = getCanvasCoords(e);
+      if (x >= GOAL.left && x <= GOAL.right && y >= GOAL.top && y <= GOAL.bottom) {
+        aim.x = Math.max(GOAL.left + 12, Math.min(GOAL.right - 12, x));
+        aim.y = Math.max(GOAL.top + 12, Math.min(GOAL.bottom - 12, y));
+      }
+    }
+  });
+
+  window.addEventListener("pointerup", () => {
+    if (isChargingInput) releaseShot();
+  });
+
+  // Initialize cleanly on Screen 1
+  showScreen(1);
+  updateScoreboard();
+  requestAnimationFrame(gameLoop);
+});
+</script>
+</body>
+</html>
